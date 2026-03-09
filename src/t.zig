@@ -7,6 +7,7 @@ const ArrayList = std.ArrayList;
 const Config = @import("smtp.zig").Config;
 
 pub const allocator = std.testing.allocator;
+pub const io = std.testing.io;
 
 // std.testing.expectEqual won't coerce expected to actual, which is a problem
 // when expected is frequently a comptime.
@@ -183,7 +184,7 @@ pub const MockServer = struct {
 
 pub fn random() std.Random {
     return .{
-        .ptr = @constCast(@ptrCast(&{})),
+        .ptr = @ptrCast(@constCast(&{})),
         .fillFn = struct {
             pub fn fill(_: *anyopaque, buf: []u8) void {
                 @memset(buf, 0);

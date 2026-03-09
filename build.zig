@@ -8,6 +8,7 @@ pub fn build(b: *std.Build) !void {
         .target = target,
         .optimize = optimize,
         .root_source_file = b.path("src/smtp.zig"),
+        .link_libc = true,
     });
 
     {
@@ -16,7 +17,6 @@ pub fn build(b: *std.Build) !void {
             .name = "smtp_client_demo",
             .root_module = smtp_client,
         });
-        exe.linkLibC();
         exe.root_module.addImport("smtp_client", smtp_client);
         b.installArtifact(exe);
 

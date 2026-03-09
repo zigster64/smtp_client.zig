@@ -1,4 +1,5 @@
 const std = @import("std");
+const Io = std.Io;
 
 const Config = @import("smtp.zig").Config;
 const Reader = @import("reader.zig").Reader;
@@ -12,6 +13,7 @@ pub const AuthMode = enum {
 
 pub fn Client(comptime S: type) type {
     return struct {
+        io: Io,
         stream: S,
 
         reader: Reader(*S),
@@ -30,10 +32,10 @@ pub fn Client(comptime S: type) type {
 
         const Self = @This();
 
-        pub fn init(stream: S, config: Config) !Self {
-            var seed: u64 = undefined;
-            try std.posix.getrandom(std.mem.asBytes(&seed));
+        pub fn init(io: Io, stream: S, config: Config) !Self {
+            const seed: u64 = @intCast(std.Io.Clock.boot.now(io).toMilliseconds());
             return .{
+                .io = io,
                 .stream = stream,
                 .config = config,
                 .reader = undefined,
@@ -52,7 +54,6 @@ pub fn Client(comptime S: type) type {
             }
 
             self.reader = try Reader(*S).init(&self.stream, config.timeout);
-
 
             // server should send the first message
             const code = (try self.reader.read()).code;
@@ -385,7 +386,7 @@ test "client: helo" {
         // wrong server init reply
         var stream = t.Stream.init();
         stream.add("421 go away\r\n");
-        var client = try TestClient.init(stream, config);
+        var client = try TestClient.init(t.io, stream, config);
         defer client.deinit();
 
         try t.expectError(error.ServiceNotAvailable, client.hello());
@@ -481,7 +482,7 @@ test "client: auth" {
         // cannot use PLAIN auth with unencrypted connection
         var stream = t.Stream.init();
         stream.add("220\r\n250 AUTH PLAIN\r\n");
-        var client = try TestClient.init(stream, testConfig(.{ .encryption = .none, .username = "leto" }));
+        var client = try TestClient.init(t.io, stream, testConfig(.{ .encryption = .none, .username = "leto" }));
         defer client.deinit();
 
         try client.hello();
@@ -492,7 +493,7 @@ test "client: auth" {
         // cannot use LOGIN auth with unencrypted connection
         var stream = t.Stream.init();
         stream.add("220\r\n250 AUTH LOGIN\r\n");
-        var client = try TestClient.init(stream, testConfig(.{ .encryption = .none, .username = "leto" }));
+        var client = try TestClient.init(t.io, stream, testConfig(.{ .encryption = .none, .username = "leto" }));
         defer client.deinit();
 
         try client.hello();
@@ -505,7 +506,7 @@ test "client: auth" {
         stream.add("220\r\n250 AUTH LOGIN\r\n");
         stream.add("334 UGFzc3dvcmQ6\r\n");
         stream.add("235 Auth Successful\r\n");
-        var client = try TestClient.init(stream, testConfig(.{ .username = "leto", .password = "ghanima", .encryption = .tls }));
+        var client = try TestClient.init(t.io, stream, testConfig(.{ .username = "leto", .password = "ghanima", .encryption = .tls }));
         defer client.deinit();
 
         try client.hello();
